@@ -37,13 +37,18 @@ python pdf2audiobook.py
 ```bash
 git clone https://github.com/maaduukaar/pdf2audiobook.git
 cd pdf2audiobook
+
+# 1. Создайте виртуальное окружение (рекомендуется)
+python -m venv venv
+
+# 2. Активируйте виртуальное окружение
+# На Windows:
+venv\Scripts\activate
+# На Linux / macOS:
+source venv/bin/activate
+
+# 3. Установите зависимости
 pip install -r requirements.txt
-```
-
-Или установите как пакет:
-
-```bash
-pip install .
 ```
 
 ---
