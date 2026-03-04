@@ -477,6 +477,39 @@ def _paginate_choices(q, title: str, choices: list, page_size: int = 10):
             return ans
 
 
+def _cyrillic_confirm(q, message: str, **kwargs):
+    """Wrapper around q.confirm to silently accept Cyrillic y/n (н/т)."""
+    question = q.confirm(message, **kwargs)
+    
+    def find_and_add(binds):
+        if hasattr(binds, 'bindings') and hasattr(binds, 'add') and callable(binds.add):
+            y_handler = next((b.handler for b in binds.bindings if b.keys == ('y',)), None)
+            n_handler = next((b.handler for b in binds.bindings if b.keys == ('n',)), None)
+            
+            if y_handler and n_handler:
+                binds.add("н")(y_handler)
+                binds.add("Н")(y_handler)
+                binds.add("т")(n_handler)
+                binds.add("Т")(n_handler)
+                return True
+                
+        if hasattr(binds, 'registries'):
+            for r in binds.registries:
+                if find_and_add(r): return True
+                
+        if hasattr(binds, 'get_key_bindings') and callable(binds.get_key_bindings):
+            inner = binds.get_key_bindings()
+            if inner is not None:
+                if find_and_add(inner): return True
+                
+        return False
+        
+    if hasattr(question, 'application') and hasattr(question.application, 'key_bindings'):
+        find_and_add(question.application.key_bindings)
+            
+    return question.ask()
+
+
 def _wizard_convert(q) -> None:
     """Interactive wizard for the 'convert' action."""
     root = _get_project_dir()
@@ -581,7 +614,7 @@ def _wizard_convert(q) -> None:
     output_path = os.path.join(output_dir, output_name)
 
     # --- Keep batches? ---
-    keep = q.confirm("📦 Keep temporary batch files after concatenation?", default=False).ask()
+    keep = _cyrillic_confirm(q, "📦 Keep temporary batch files after concatenation?", default=False)
     if keep is None:
         return
 
@@ -617,7 +650,7 @@ def _wizard_convert(q) -> None:
     print("└─────────────────────────────────────")
     print()
 
-    go = q.confirm("🚀 Start conversion?", default=True).ask()
+    go = _cyrillic_confirm(q, "🚀 Start conversion?", default=True)
     if not go:
         print("Cancelled.")
         return
