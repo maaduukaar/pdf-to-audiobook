@@ -23,11 +23,17 @@ env/
 Thumbs.db
 *Zone.Identifier
 
-# Project — generated & personal files
+# Project — generated & personal files (keep folder structure via .gitkeep)
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+covers/*
+!covers/.gitkeep
+temp_batch_*
+# Legacy: loose files in root (just in case)
 *.mp3
 *.pdf
 *.jpg
 *.jpeg
 *.png
-temp_batch_*
-output/
