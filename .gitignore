@@ -23,6 +23,13 @@ env/
 Thumbs.db
 *Zone.Identifier
 
+# Legacy: loose files in root (just in case)
+*.mp3
+*.pdf
+*.jpg
+*.jpeg
+*.png
+
 # Project — generated & personal files (keep folder structure via .gitkeep)
 pdf/*
 !pdf/.gitkeep
@@ -32,9 +39,3 @@ covers/*
 !covers/.gitkeep
 !covers/screenshot-*.png
 temp_batch_*
-# Legacy: loose files in root (just in case)
-*.mp3
-*.pdf
-*.jpg
-*.jpeg
-*.png
