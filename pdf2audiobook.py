@@ -255,6 +255,10 @@ def cmd_convert(args: argparse.Namespace) -> None:
     else:
         print("Temporary batch files kept (--keep-batches).")
 
+    if getattr(args, "cover", None) and os.path.isfile(args.cover):
+        print()
+        cmd_cover(argparse.Namespace(mp3=output_path, image=args.cover))
+
     print("\n✅ Done!")
 
 # ---------------------------------------------------------------------------
@@ -347,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_conv.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help=f"Timeout in seconds per batch (default: {DEFAULT_TIMEOUT})")
     p_conv.add_argument("--retries", type=int, default=DEFAULT_RETRIES, help=f"Max retries per batch (default: {DEFAULT_RETRIES})")
     p_conv.add_argument("--start-page", type=int, default=1, help="Page number to start from, 1-indexed (default: 1)")
+    p_conv.add_argument("--cover", help="Path to cover image to embed after concatenation")
     p_conv.add_argument("--test", action="store_true", help="Test mode: convert only the first page")
     p_conv.add_argument("--keep-batches", action="store_true", help="Keep temporary batch MP3 files after concatenation")
     p_conv.set_defaults(func=cmd_convert)
@@ -508,6 +513,30 @@ def _wizard_convert(q) -> None:
     if keep is None:
         return
 
+    # --- Pick cover image ---
+    covers_dir = os.path.join(root, "covers")
+    img_files = _list_files(covers_dir, (".jpg", ".jpeg", ".png"))
+    cover_path = None
+    selected_cover = "None"
+    
+    if img_files:
+        cover_choices = [{"name": "🚫 No cover", "value": "NO_COVER"}]
+        cover_choices.extend([{"name": f"🖼  {f}", "value": f} for f in img_files])
+        
+        choice = q.select(
+            "🎨 Add a cover image?",
+            choices=cover_choices,
+            use_arrow_keys=True,
+            use_indicator=True,
+        ).ask()
+        
+        if choice is None:
+            return
+            
+        if choice != "NO_COVER":
+            cover_path = os.path.join(covers_dir, choice)
+            selected_cover = choice
+
     # --- Confirm ---
     print()
     print("┌─────────────────────────────────────")
@@ -516,6 +545,7 @@ def _wizard_convert(q) -> None:
     print(f"│ Mode:   {'Test (1 page)' if mode == 'test' else 'Full book'}")
     print(f"│ Voice:  {voice_option}")
     print(f"│ Output: audiobook/{output_name}")
+    print(f"│ Cover:  {selected_cover}")
     print(f"│ Batch:  {DEFAULT_BATCH_SIZE} chars")
     print("└─────────────────────────────────────")
     print()
@@ -536,6 +566,7 @@ def _wizard_convert(q) -> None:
         test=(mode == "test"),
         keep_batches=keep,
         start_page=start_page,
+        cover=cover_path,
     )
     print()
     cmd_convert(args)
