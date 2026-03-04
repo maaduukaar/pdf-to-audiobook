@@ -38,8 +38,8 @@ python pdf2audiobook.py
 ## 🚀 Установка
 
 ```bash
-git clone https://github.com/maaduukaar/pdf2audiobook.git
-cd pdf2audiobook
+git clone https://github.com/maaduukaar/pdf-to-audiobook.git
+cd pdf-to-audiobook
 
 # 1. Создайте виртуальное окружение (рекомендуется)
 python -m venv venv
