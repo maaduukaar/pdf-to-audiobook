@@ -89,7 +89,7 @@ async def generate_audio(test_mode=True):
     import time
     
     for idx, chunk in enumerate(text_chunks):
-        temp_filename = os.path.join(current_dir, f"temp_batch_{idx}.mp3")
+        temp_filename = os.path.join(current_dir, f"temp_batch_{idx+1}.mp3")
         temp_files.append(temp_filename)
         
         # Пропускаем, если файл уже был успешно сгенерирован (полезно при перезапуске)
@@ -105,17 +105,33 @@ async def generate_audio(test_mode=True):
         
         while retry_count < max_retries and not success:
             try:
-                communicate = edge_tts.Communicate(chunk, VOICE)
-                # Устанавливаем таймаут на 5 минут (300 секунд) для одного батча
-                # так как 35к символов могут генерироваться долго
                 start_time = time.time()
-                await asyncio.wait_for(communicate.save(temp_filename), timeout=300.0)
+                
+                async def save_with_progress():
+                    char_count = 0
+                    total_chars = len(chunk)
+                    communicate = edge_tts.Communicate(chunk, VOICE)
+                    # Открываем файл для записи бинарных аудио-данных
+                    with open(temp_filename, "wb") as f:
+                        async for msg in communicate.stream():
+                            if msg["type"] == "audio":
+                                f.write(msg["data"])
+                            elif msg["type"] == "SentenceBoundary":
+                                # Приблизительно оцениваем прогресс по количеству озвученных букв в предложении
+                                char_count += len(msg["text"])
+                                percent = min(100.0, (char_count / total_chars) * 100)
+                                print(f"\r[{idx+1}/{len(text_chunks)}] Generating batch of {total_chars} chars... {percent:.1f}% ", end="", flush=True)
+
+                # Таймаут на весь процесс генерации одного батча (на всякий случай увеличим до 20 минут)
+                await asyncio.wait_for(save_with_progress(), timeout=1200.0)
+                
                 elapsed = time.time() - start_time
-                print(f"DONE (in {elapsed:.1f}s)")
+                print(f"\r[{idx+1}/{len(text_chunks)}] Generating batch of {len(chunk)} chars... DONE (in {elapsed:.1f}s)    ", flush=True)
                 success = True
+                
             except asyncio.TimeoutError:
                 retry_count += 1
-                print(f"\n[!] Timeout error (300s). Retrying ({retry_count}/{max_retries})... ", end="", flush=True)
+                print(f"\n[!] Timeout error (600s). Retrying ({retry_count}/{max_retries})... ", end="", flush=True)
             except Exception as e:
                 retry_count += 1
                 print(f"\n[!] Error: {e}. Retrying ({retry_count}/{max_retries})... ", end="", flush=True)
