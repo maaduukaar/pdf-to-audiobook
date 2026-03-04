@@ -38,15 +38,22 @@ DEFAULT_VOICE = "ru-RU-DmitryNeural"
 # Text helpers
 # ---------------------------------------------------------------------------
 
-def extract_text_from_pdf(pdf_path: str, *, test_mode: bool = False) -> str:
-    """Read a PDF and return cleaned-up plain text."""
+def extract_text_from_pdf(
+    pdf_path: str, *, test_mode: bool = False, start_page: int = 1,
+) -> str:
+    """Read a PDF and return cleaned-up plain text.
+
+    *start_page* is 1-indexed (i.e. the first page of the book is 1).
+    """
     from pypdf import PdfReader
 
     reader = PdfReader(pdf_path)
     total_pages = len(reader.pages)
+    # Convert 1-indexed start_page to 0-indexed
+    start_idx = max(0, start_page - 1)
     parts: list[str] = []
 
-    for i in range(total_pages):
+    for i in range(start_idx, total_pages):
         page_text = reader.pages[i].extract_text()
         if page_text and page_text.strip():
             # Join lines that were broken mid-sentence by the PDF formatter
@@ -213,14 +220,16 @@ def cmd_convert(args: argparse.Namespace) -> None:
 
     output_dir = os.path.dirname(output_path) or "."
 
+    start_page = getattr(args, 'start_page', 1) or 1
     mode_label = "TEST (first page)" if args.test else "FULL"
-    print(f"Mode: {mode_label}")
-    print(f"PDF:  {pdf_path}")
-    print(f"Out:  {output_path}")
+    print(f"Mode:  {mode_label}")
+    print(f"PDF:   {pdf_path}")
+    print(f"Start: page {start_page}")
+    print(f"Out:   {output_path}")
     print(f"Voice: {args.voice}")
     print()
 
-    text = extract_text_from_pdf(pdf_path, test_mode=args.test)
+    text = extract_text_from_pdf(pdf_path, test_mode=args.test, start_page=start_page)
     print(f"Total text length: {len(text)} characters")
 
     chunks = chunk_text(text, args.batch_size)
@@ -337,6 +346,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_conv.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE, help=f"Max characters per TTS batch (default: {DEFAULT_BATCH_SIZE})")
     p_conv.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help=f"Timeout in seconds per batch (default: {DEFAULT_TIMEOUT})")
     p_conv.add_argument("--retries", type=int, default=DEFAULT_RETRIES, help=f"Max retries per batch (default: {DEFAULT_RETRIES})")
+    p_conv.add_argument("--start-page", type=int, default=1, help="Page number to start from, 1-indexed (default: 1)")
     p_conv.add_argument("--test", action="store_true", help="Test mode: convert only the first page")
     p_conv.add_argument("--keep-batches", action="store_true", help="Keep temporary batch MP3 files after concatenation")
     p_conv.set_defaults(func=cmd_convert)
@@ -398,6 +408,24 @@ def _wizard_convert(q) -> None:
         return
     pdf_path = os.path.join(input_dir, pdf_name)
 
+    # --- Get total pages to show to user ---
+    from pypdf import PdfReader
+    reader = PdfReader(pdf_path)
+    total_pages = len(reader.pages)
+    print(f"   ℹ️  This PDF has {total_pages} pages.")
+
+    # --- Start page ---
+    start_page_str = q.text(
+        f"📑 Start from page (1-{total_pages}):",
+        default="1",
+        validate=lambda v: (
+            v.isdigit() and 1 <= int(v) <= total_pages
+        ) or f"Enter a number between 1 and {total_pages}",
+    ).ask()
+    if start_page_str is None:
+        return
+    start_page = int(start_page_str)
+
     # --- Mode ---
     mode = q.select(
         "⚡ Conversion mode:",
@@ -411,28 +439,56 @@ def _wizard_convert(q) -> None:
     if mode is None:
         return
 
-    # --- Voice ---
+    # --- Voice: first pick language, then pick voice ---
+    import edge_tts
+    print("   ⏳ Loading available voices...")
+    all_voices = asyncio.run(edge_tts.list_voices())
+
+    # Build a dict of unique languages: {"ru": "Russian", "en": "English", ...}
+    lang_map: dict[str, str] = {}
+    for v in all_voices:
+        code = v["Locale"].split("-")[0].lower()
+        # Use the locale as-is for display
+        if code not in lang_map:
+            lang_map[code] = v["Locale"]
+
+    # Popular languages first, then the rest
+    popular = ["ru", "en", "de", "fr", "es", "zh", "ja", "ko", "pt", "it"]
+    sorted_langs = [l for l in popular if l in lang_map]
+    sorted_langs += sorted(l for l in lang_map if l not in popular)
+
+    lang_choices = [{"name": f"{code.upper()} ({lang_map[code]})", "value": code} for code in sorted_langs]
+
+    lang_code = q.select(
+        "🌐 Voice language:",
+        choices=lang_choices,
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if lang_code is None:
+        return
+
+    # Filter voices by selected language
+    filtered = [
+        v for v in all_voices
+        if v["Locale"].lower().startswith(lang_code)
+    ]
+    voice_choices = [
+        {
+            "name": f"{v['ShortName']} ({v['Gender']})",
+            "value": v["ShortName"],
+        }
+        for v in sorted(filtered, key=lambda x: x["ShortName"])
+    ]
+
     voice_option = q.select(
         "🎙 Voice:",
-        choices=[
-            {"name": f"🇷🇺 Дмитрий (ru-RU-DmitryNeural) — default", "value": "ru-RU-DmitryNeural"},
-            {"name": "🇷🇺 Светлана (ru-RU-SvetlanaNeural)", "value": "ru-RU-SvetlanaNeural"},
-            {"name": "🇺🇸 Aria (en-US-AriaNeural)", "value": "en-US-AriaNeural"},
-            {"name": "🇺🇸 Guy (en-US-GuyNeural)", "value": "en-US-GuyNeural"},
-            {"name": "✏️  Enter custom voice name...", "value": "__custom__"},
-        ],
+        choices=voice_choices,
         use_arrow_keys=True,
         use_indicator=True,
     ).ask()
     if voice_option is None:
         return
-    if voice_option == "__custom__":
-        voice_option = q.text(
-            "Enter voice name (e.g. de-DE-ConradNeural):",
-            validate=lambda v: len(v.strip()) > 0 or "Voice name cannot be empty",
-        ).ask()
-        if voice_option is None:
-            return
 
     # --- Output filename ---
     base = os.path.splitext(pdf_name)[0]
@@ -456,6 +512,7 @@ def _wizard_convert(q) -> None:
     print()
     print("┌─────────────────────────────────────")
     print(f"│ PDF:    {pdf_name}")
+    print(f"│ Start:  page {start_page} of {total_pages}")
     print(f"│ Mode:   {'Test (1 page)' if mode == 'test' else 'Full book'}")
     print(f"│ Voice:  {voice_option}")
     print(f"│ Output: output/{output_name}")
@@ -478,6 +535,7 @@ def _wizard_convert(q) -> None:
         retries=DEFAULT_RETRIES,
         test=(mode == "test"),
         keep_batches=keep,
+        start_page=start_page,
     )
     print()
     cmd_convert(args)
