@@ -30,6 +30,7 @@ output/*
 !output/.gitkeep
 covers/*
 !covers/.gitkeep
+!covers/screenshot-*.png
 temp_batch_*
 # Legacy: loose files in root (just in case)
 *.mp3

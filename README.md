@@ -5,20 +5,31 @@
 
 **Convert PDF books to MP3 audiobooks** using free Microsoft Edge Text-to-Speech.
 
+No commands to memorize — just run the script and follow the interactive wizard:
+
+```bash
+python pdf2audiobook.py
+```
+
+![Wizard: action menu and file selection](covers/screenshot-1.png)
+![Wizard: language, voice, and confirmation](covers/screenshot-2.png)
+
 > 🇷🇺 [Документация на русском](README.ru.md)
 
 ---
 
 ## ✨ Features
 
+- 🧙 **Interactive wizard** — select files with arrow keys, pick voice by language, set start page — all guided step-by-step, no need to remember any commands
 - 🎙 **200+ voices** in 60+ languages (powered by [edge-tts](https://github.com/rany2/edge-tts))
+- 📑 **Start page** — skip table of contents and other front matter
 - 📦 **Batched generation** — handles books of any length by splitting into configurable chunks
 - 📊 **Real-time progress** — percentage display per batch via streaming
 - 🔄 **Auto-resume** — restart the script at any time; already-generated batches are skipped
 - 🔁 **Retry on failure** — configurable timeout and retry count per batch
 - 🎨 **Cover art** — embed album cover into the resulting MP3
-- 🧙 **Interactive wizard** — just run `python pdf2audiobook.py` with no arguments for a guided step-by-step experience
 - 🆓 **100% free** — no API keys, no paid services
+
 
 ---
 
