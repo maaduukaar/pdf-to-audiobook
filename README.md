@@ -55,9 +55,9 @@ pip install .
 
 ```
 pdf2audiobook/
-├── input/      ← put your PDF files here
-├── output/     ← generated MP3 audiobooks go here
-└── covers/     ← cover images (JPG/PNG)
+├── pdf/          ← put your PDF files here
+├── audiobook/    ← generated MP3 audiobooks go here
+└── covers/       ← cover images (JPG/PNG)
 ```
 
 ### Interactive mode (recommended)
@@ -76,19 +76,19 @@ You can also use direct commands:
 
 ```bash
 # Full book
-python pdf2audiobook.py convert input/book.pdf -o output/audiobook.mp3
+python pdf2audiobook.py convert pdf/book.pdf -o audiobook/audiobook.mp3
 
 # Test mode (first page only — quick check)
-python pdf2audiobook.py convert input/book.pdf --test
+python pdf2audiobook.py convert pdf/book.pdf --test
 
 # Custom voice and batch size
-python pdf2audiobook.py convert input/book.pdf --voice en-US-AriaNeural --batch-size 20000
+python pdf2audiobook.py convert pdf/book.pdf --voice en-US-AriaNeural --batch-size 20000
 ```
 
 ### Add cover art to MP3
 
 ```bash
-python pdf2audiobook.py cover output/audiobook.mp3 covers/cover.jpg
+python pdf2audiobook.py cover audiobook/audiobook.mp3 covers/cover.jpg
 ```
 
 ### List available voices

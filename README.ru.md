@@ -54,9 +54,9 @@ pip install .
 
 ```
 pdf2audiobook/
-├── input/      ← кладите сюда PDF-файлы
-├── output/     ← сюда сохраняются готовые MP3-аудиокниги
-└── covers/     ← обложки (JPG/PNG)
+├── pdf/          ← кладите сюда PDF-файлы
+├── audiobook/    ← сюда сохраняются готовые MP3-аудиокниги
+└── covers/       ← обложки (JPG/PNG)
 ```
 
 ### Интерактивный режим (рекомендуется)
@@ -75,19 +75,19 @@ python pdf2audiobook.py
 
 ```bash
 # Вся книга
-python pdf2audiobook.py convert input/book.pdf -o output/audiobook.mp3
+python pdf2audiobook.py convert pdf/book.pdf -o audiobook/audiobook.mp3
 
 # Тестовый режим (только первая страница — быстрая проверка)
-python pdf2audiobook.py convert input/book.pdf --test
+python pdf2audiobook.py convert pdf/book.pdf --test
 
 # С другим голосом и размером батча
-python pdf2audiobook.py convert input/book.pdf --voice en-US-AriaNeural --batch-size 20000
+python pdf2audiobook.py convert pdf/book.pdf --voice en-US-AriaNeural --batch-size 20000
 ```
 
 ### Добавить обложку к MP3
 
 ```bash
-python pdf2audiobook.py cover output/audiobook.mp3 covers/cover.jpg
+python pdf2audiobook.py cover audiobook/audiobook.mp3 covers/cover.jpg
 ```
 
 ### Список доступных голосов

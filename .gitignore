@@ -24,10 +24,10 @@ Thumbs.db
 *Zone.Identifier
 
 # Project — generated & personal files (keep folder structure via .gitkeep)
-input/*
-!input/.gitkeep
-output/*
-!output/.gitkeep
+pdf/*
+!pdf/.gitkeep
+audiobook/*
+!audiobook/.gitkeep
 covers/*
 !covers/.gitkeep
 !covers/screenshot-*.png

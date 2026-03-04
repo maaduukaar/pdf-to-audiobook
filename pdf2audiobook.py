@@ -388,14 +388,14 @@ def _list_files(folder: str, extensions: tuple[str, ...]) -> list[str]:
 def _wizard_convert(q) -> None:
     """Interactive wizard for the 'convert' action."""
     root = _get_project_dir()
-    input_dir = os.path.join(root, "input")
-    output_dir = os.path.join(root, "output")
+    input_dir = os.path.join(root, "pdf")
+    output_dir = os.path.join(root, "audiobook")
 
     # --- Pick PDF ---
     pdf_files = _list_files(input_dir, (".pdf",))
     if not pdf_files:
-        print("\n⚠️  No PDF files found in the input/ folder.")
-        print("   Place your PDF files into the input/ folder and try again.\n")
+        print("\n⚠️  No PDF files found in the pdf/ folder.")
+        print("   Place your PDF files into the pdf/ folder and try again.\n")
         return
 
     pdf_name = q.select(
@@ -515,7 +515,7 @@ def _wizard_convert(q) -> None:
     print(f"│ Start:  page {start_page} of {total_pages}")
     print(f"│ Mode:   {'Test (1 page)' if mode == 'test' else 'Full book'}")
     print(f"│ Voice:  {voice_option}")
-    print(f"│ Output: output/{output_name}")
+    print(f"│ Output: audiobook/{output_name}")
     print(f"│ Batch:  {DEFAULT_BATCH_SIZE} chars")
     print("└─────────────────────────────────────")
     print()
@@ -544,13 +544,13 @@ def _wizard_convert(q) -> None:
 def _wizard_cover(q) -> None:
     """Interactive wizard for the 'cover' action."""
     root = _get_project_dir()
-    output_dir = os.path.join(root, "output")
+    output_dir = os.path.join(root, "audiobook")
     covers_dir = os.path.join(root, "covers")
 
     # --- Pick MP3 ---
     mp3_files = _list_files(output_dir, (".mp3",))
     if not mp3_files:
-        print("\n⚠️  No MP3 files found in the output/ folder.")
+        print("\n⚠️  No MP3 files found in the audiobook/ folder.")
         print("   First convert a PDF, then try again.\n")
         return
 
