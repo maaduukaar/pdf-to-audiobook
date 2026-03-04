@@ -11,8 +11,11 @@ No commands to memorize — just run the script and follow the interactive wizar
 python pdf2audiobook.py
 ```
 
-![Wizard: action menu and file selection](covers/screenshot-1.png)
-![Wizard: language, voice, and confirmation](covers/screenshot-2.png)
+<p align="center">
+  <img src="covers/screenshot-1.png" alt="Wizard: action menu and file selection" width="600" />
+  <br />
+  <img src="covers/screenshot-2.png" alt="Wizard: language, voice, and confirmation" width="600" />
+</p>
 
 > 🇷🇺 [Документация на русском](README.ru.md)
 

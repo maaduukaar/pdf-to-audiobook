@@ -11,8 +11,11 @@
 python pdf2audiobook.py
 ```
 
-![Мастер: меню действий и выбор файла](covers/screenshot-1.png)
-![Мастер: выбор языка, голоса и подтверждение](covers/screenshot-2.png)
+<p align="center">
+  <img src="covers/screenshot-1.png" alt="Мастер: меню действий и выбор файла" width="600" />
+  <br />
+  <img src="covers/screenshot-2.png" alt="Мастер: выбор языка, голоса и подтверждение" width="600" />
+</p>
 
 > 🇬🇧 [English documentation](README.md)
 
