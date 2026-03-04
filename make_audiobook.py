@@ -86,14 +86,46 @@ async def generate_audio(test_mode=True):
     temp_files = []
     
     # Генерируем аудио по батчам файлов
+    import time
+    
     for idx, chunk in enumerate(text_chunks):
         temp_filename = os.path.join(current_dir, f"temp_batch_{idx}.mp3")
         temp_files.append(temp_filename)
         
-        print(f"[{idx+1}/{len(text_chunks)}] Generating batch of {len(chunk)} chars...")
+        # Пропускаем, если файл уже был успешно сгенерирован (полезно при перезапуске)
+        if os.path.exists(temp_filename) and os.path.getsize(temp_filename) > 0:
+            print(f"[{idx+1}/{len(text_chunks)}] Skipping: {temp_filename} already exists.")
+            continue
+            
+        print(f"[{idx+1}/{len(text_chunks)}] Generating batch of {len(chunk)} chars... ", end="", flush=True)
         
-        communicate = edge_tts.Communicate(chunk, VOICE)
-        await communicate.save(temp_filename)
+        max_retries = 3
+        retry_count = 0
+        success = False
+        
+        while retry_count < max_retries and not success:
+            try:
+                communicate = edge_tts.Communicate(chunk, VOICE)
+                # Устанавливаем таймаут на 5 минут (300 секунд) для одного батча
+                # так как 35к символов могут генерироваться долго
+                start_time = time.time()
+                await asyncio.wait_for(communicate.save(temp_filename), timeout=300.0)
+                elapsed = time.time() - start_time
+                print(f"DONE (in {elapsed:.1f}s)")
+                success = True
+            except asyncio.TimeoutError:
+                retry_count += 1
+                print(f"\n[!] Timeout error (300s). Retrying ({retry_count}/{max_retries})... ", end="", flush=True)
+            except Exception as e:
+                retry_count += 1
+                print(f"\n[!] Error: {e}. Retrying ({retry_count}/{max_retries})... ", end="", flush=True)
+                # Небольшая пауза перед повтором
+                await asyncio.sleep(5)
+                
+        if not success:
+            print(f"\n[FATAL] Failed to generate batch {idx+1} after {max_retries} retries.")
+            print("To resume later, simply run the script again. It will skip already generated batches.")
+            sys.exit(1)
         
     # Склеиваем все батчи в один файл
     print(f"\nConcatenating {len(temp_files)} audio chunks into '{os.path.basename(output_file)}'...")
