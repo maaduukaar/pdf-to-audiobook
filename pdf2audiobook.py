@@ -73,6 +73,8 @@ def extract_text_from_pdf(
                     print("   🔍 No text found, running OCR on scanned pages...")
                     ocr_engine = RapidOCR()
                 
+                print(f"\r   🔍 OCR: processing scanned page {i + 1}/{total_pages}...", end="", flush=True)
+                
                 try:
                     doc = pdfium.PdfDocument(pdf_path)
                     page = doc[i]
@@ -84,7 +86,7 @@ def extract_text_from_pdf(
                         # result is a list of [bbox, text, confidence]
                         page_text = "\n".join([item[1] for item in result])
                 except Exception as e:
-                    print(f"   ⚠️ OCR failed on page {i + 1}: {e}", file=sys.stderr)
+                    print(f"\n   ⚠️ OCR failed on page {i + 1}: {e}", file=sys.stderr)
 
         if page_text and page_text.strip():
             # Join lines that were broken mid-sentence by the PDF formatter
@@ -93,6 +95,9 @@ def extract_text_from_pdf(
             parts.append(cleaned)
             if test_mode:
                 break
+
+    if ocr_engine:
+        print()  # Add a newline after the progress indicator finishes
 
     full_text = "\n".join(parts)
     if not full_text.strip():
