@@ -27,6 +27,8 @@ dependencies = [
     "pypdf>=3.0",
     "mutagen>=1.45",
     "questionary>=2.0",
+    "pypdfium2>=4.0",
+    "rapidocr-onnxruntime>=1.2",
 ]
 
 [project.scripts]

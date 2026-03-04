@@ -46,15 +46,46 @@ def extract_text_from_pdf(
     *start_page* is 1-indexed (i.e. the first page of the book is 1).
     """
     from pypdf import PdfReader
+    
+    # Optional OCR logic
+    try:
+        import pypdfium2 as pdfium
+        import numpy as np
+        from rapidocr_onnxruntime import RapidOCR
+        has_ocr = True
+    except ImportError:
+        has_ocr = False
 
     reader = PdfReader(pdf_path)
     total_pages = len(reader.pages)
     # Convert 1-indexed start_page to 0-indexed
     start_idx = max(0, start_page - 1)
     parts: list[str] = []
+    ocr_engine = None
 
     for i in range(start_idx, total_pages):
         page_text = reader.pages[i].extract_text()
+        
+        # If traditional extraction gets nothing, fallback to OCR for this page
+        if not page_text or not page_text.strip():
+            if has_ocr:
+                if not ocr_engine:
+                    print("   🔍 No text found, running OCR on scanned pages...")
+                    ocr_engine = RapidOCR()
+                
+                try:
+                    doc = pdfium.PdfDocument(pdf_path)
+                    page = doc[i]
+                    # Render page to image suitable for OCR
+                    img = page.render(scale=2.0).to_pil()
+                    result, _ = ocr_engine(np.array(img))
+                    
+                    if result:
+                        # result is a list of [bbox, text, confidence]
+                        page_text = "\n".join([item[1] for item in result])
+                except Exception as e:
+                    print(f"   ⚠️ OCR failed on page {i + 1}: {e}", file=sys.stderr)
+
         if page_text and page_text.strip():
             # Join lines that were broken mid-sentence by the PDF formatter
             cleaned = re.sub(r'(?<![.!?])\n', ' ', page_text)
@@ -66,6 +97,10 @@ def extract_text_from_pdf(
     full_text = "\n".join(parts)
     if not full_text.strip():
         print("Error: no text could be extracted from the PDF.", file=sys.stderr)
+        if not has_ocr:
+            print("\n💡 Note: This appears to be a scanned PDF.", file=sys.stderr)
+            print("To enable automatic OCR, install the required packages:", file=sys.stderr)
+            print("  pip install pypdfium2 rapidocr-onnxruntime\n", file=sys.stderr)
         sys.exit(1)
 
     return full_text
