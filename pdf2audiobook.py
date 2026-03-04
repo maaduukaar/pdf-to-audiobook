@@ -430,6 +430,53 @@ def _list_files(folder: str, extensions: tuple[str, ...]) -> list[str]:
     )
 
 
+def _paginate_choices(q, title: str, choices: list, page_size: int = 10):
+    """Prompt the user with a paginated list of choices."""
+    if not choices:
+        return None
+        
+    dict_choices = []
+    for c in choices:
+        if isinstance(c, str):
+            dict_choices.append({"name": c, "value": c})
+        else:
+            dict_choices.append(c)
+            
+    total_pages = (len(dict_choices) + page_size - 1) // page_size
+
+    if total_pages <= 1:
+        return q.select(title, choices=dict_choices, use_arrow_keys=True, use_indicator=True).ask()
+
+    page = 0
+    while True:
+        start = page * page_size
+        end = start + page_size
+        current_choices = dict_choices[start:end]
+
+        display_choices = []
+        if page > 0:
+            display_choices.append({"name": "⬅  Previous page", "value": "__prev__"})
+        
+        display_choices.extend(current_choices)
+        
+        if page < total_pages - 1:
+            display_choices.append({"name": "➡  Next page", "value": "__next__"})
+            
+        display_choices.append({"name": "🚪 Cancel", "value": "__cancel__"})
+
+        page_title = f"{title} (Page {page + 1}/{total_pages})"
+        ans = q.select(page_title, choices=display_choices, use_arrow_keys=True, use_indicator=True).ask()
+
+        if ans is None or ans == "__cancel__":
+            return None
+        elif ans == "__prev__":
+            page -= 1
+        elif ans == "__next__":
+            page += 1
+        else:
+            return ans
+
+
 def _wizard_convert(q) -> None:
     """Interactive wizard for the 'convert' action."""
     root = _get_project_dir()
@@ -443,12 +490,7 @@ def _wizard_convert(q) -> None:
         print("   Place your PDF files into the pdf/ folder and try again.\n")
         return
 
-    pdf_name = q.select(
-        "📄 Select a PDF file:",
-        choices=pdf_files,
-        use_arrow_keys=True,
-        use_indicator=True,
-    ).ask()
+    pdf_name = _paginate_choices(q, "📄 Select a PDF file:", pdf_files)
     if pdf_name is None:
         return
     pdf_path = os.path.join(input_dir, pdf_name)
@@ -504,12 +546,7 @@ def _wizard_convert(q) -> None:
 
     lang_choices = [{"name": f"{code.upper()} ({lang_map[code]})", "value": code} for code in sorted_langs]
 
-    lang_code = q.select(
-        "🌐 Voice language:",
-        choices=lang_choices,
-        use_arrow_keys=True,
-        use_indicator=True,
-    ).ask()
+    lang_code = _paginate_choices(q, "🌐 Voice language:", lang_choices)
     if lang_code is None:
         return
 
@@ -526,12 +563,7 @@ def _wizard_convert(q) -> None:
         for v in sorted(filtered, key=lambda x: x["ShortName"])
     ]
 
-    voice_option = q.select(
-        "🎙 Voice:",
-        choices=voice_choices,
-        use_arrow_keys=True,
-        use_indicator=True,
-    ).ask()
+    voice_option = _paginate_choices(q, "🎙 Voice:", voice_choices)
     if voice_option is None:
         return
 
@@ -563,12 +595,7 @@ def _wizard_convert(q) -> None:
         cover_choices = [{"name": "🚫 No cover", "value": "NO_COVER"}]
         cover_choices.extend([{"name": f"🖼  {f}", "value": f} for f in img_files])
         
-        choice = q.select(
-            "🎨 Add a cover image?",
-            choices=cover_choices,
-            use_arrow_keys=True,
-            use_indicator=True,
-        ).ask()
+        choice = _paginate_choices(q, "🎨 Add a cover image?", cover_choices)
         
         if choice is None:
             return
@@ -625,12 +652,7 @@ def _wizard_cover(q) -> None:
         print("   First convert a PDF, then try again.\n")
         return
 
-    mp3_name = q.select(
-        "🎵 Select an MP3 file:",
-        choices=mp3_files,
-        use_arrow_keys=True,
-        use_indicator=True,
-    ).ask()
+    mp3_name = _paginate_choices(q, "🎵 Select an MP3 file:", mp3_files)
     if mp3_name is None:
         return
 
@@ -641,12 +663,7 @@ def _wizard_cover(q) -> None:
         print("   Place JPG/PNG cover images into the covers/ folder and try again.\n")
         return
 
-    img_name = q.select(
-        "🖼  Select a cover image:",
-        choices=img_files,
-        use_arrow_keys=True,
-        use_indicator=True,
-    ).ask()
+    img_name = _paginate_choices(q, "🖼  Select a cover image:", img_files)
     if img_name is None:
         return
 
