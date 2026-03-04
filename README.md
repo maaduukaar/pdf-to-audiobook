@@ -17,6 +17,7 @@
 - 🔄 **Auto-resume** — restart the script at any time; already-generated batches are skipped
 - 🔁 **Retry on failure** — configurable timeout and retry count per batch
 - 🎨 **Cover art** — embed album cover into the resulting MP3
+- 🧙 **Interactive wizard** — just run `python pdf2audiobook.py` with no arguments for a guided step-by-step experience
 - 🆓 **100% free** — no API keys, no paid services
 
 ---
@@ -48,7 +49,19 @@ pdf2audiobook/
 └── covers/     ← cover images (JPG/PNG)
 ```
 
-### Convert a PDF to an audiobook
+### Interactive mode (recommended)
+
+Just run the script without any arguments:
+
+```bash
+python pdf2audiobook.py
+```
+
+You'll get a beautiful step-by-step wizard where you can select files with arrow keys, choose voices, and configure options — all without remembering any commands.
+
+### CLI mode
+
+You can also use direct commands:
 
 ```bash
 # Full book

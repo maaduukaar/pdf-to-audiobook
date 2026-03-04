@@ -319,7 +319,7 @@ def cmd_voices(args: argparse.Namespace) -> None:
     print(f"\nTotal: {len(voices)} voice(s)")
 
 # ---------------------------------------------------------------------------
-# CLI entry point
+# CLI entry point (argparse)
 # ---------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -327,7 +327,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pdf2audiobook",
         description="Convert PDF books to MP3 audiobooks using Microsoft Edge TTS.",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
 
     # --- convert ---
     p_conv = sub.add_parser("convert", help="Convert a PDF to an MP3 audiobook")
@@ -354,12 +354,256 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
+# ---------------------------------------------------------------------------
+# Interactive wizard (questionary)
+# ---------------------------------------------------------------------------
+
+def _get_project_dir() -> str:
+    """Return the project root directory (where the script lives)."""
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _list_files(folder: str, extensions: tuple[str, ...]) -> list[str]:
+    """List files with given extensions in a folder."""
+    if not os.path.isdir(folder):
+        return []
+    return sorted(
+        f for f in os.listdir(folder)
+        if os.path.isfile(os.path.join(folder, f))
+        and f.lower().endswith(extensions)
+        and not f.startswith(".")
+    )
+
+
+def _wizard_convert(q) -> None:
+    """Interactive wizard for the 'convert' action."""
+    root = _get_project_dir()
+    input_dir = os.path.join(root, "input")
+    output_dir = os.path.join(root, "output")
+
+    # --- Pick PDF ---
+    pdf_files = _list_files(input_dir, (".pdf",))
+    if not pdf_files:
+        print("\n⚠️  No PDF files found in the input/ folder.")
+        print("   Place your PDF files into the input/ folder and try again.\n")
+        return
+
+    pdf_name = q.select(
+        "📄 Select a PDF file:",
+        choices=pdf_files,
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if pdf_name is None:
+        return
+    pdf_path = os.path.join(input_dir, pdf_name)
+
+    # --- Mode ---
+    mode = q.select(
+        "⚡ Conversion mode:",
+        choices=[
+            {"name": "📖 Full book", "value": "full"},
+            {"name": "🧪 Test (first page only)", "value": "test"},
+        ],
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if mode is None:
+        return
+
+    # --- Voice ---
+    voice_option = q.select(
+        "🎙 Voice:",
+        choices=[
+            {"name": f"🇷🇺 Дмитрий (ru-RU-DmitryNeural) — default", "value": "ru-RU-DmitryNeural"},
+            {"name": "🇷🇺 Светлана (ru-RU-SvetlanaNeural)", "value": "ru-RU-SvetlanaNeural"},
+            {"name": "🇺🇸 Aria (en-US-AriaNeural)", "value": "en-US-AriaNeural"},
+            {"name": "🇺🇸 Guy (en-US-GuyNeural)", "value": "en-US-GuyNeural"},
+            {"name": "✏️  Enter custom voice name...", "value": "__custom__"},
+        ],
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if voice_option is None:
+        return
+    if voice_option == "__custom__":
+        voice_option = q.text(
+            "Enter voice name (e.g. de-DE-ConradNeural):",
+            validate=lambda v: len(v.strip()) > 0 or "Voice name cannot be empty",
+        ).ask()
+        if voice_option is None:
+            return
+
+    # --- Output filename ---
+    base = os.path.splitext(pdf_name)[0]
+    suffix = "_test" if mode == "test" else ""
+    default_output = f"{base}{suffix}.mp3"
+
+    output_name = q.text(
+        "💾 Output filename:",
+        default=default_output,
+    ).ask()
+    if output_name is None:
+        return
+    output_path = os.path.join(output_dir, output_name)
+
+    # --- Keep batches? ---
+    keep = q.confirm("📦 Keep temporary batch files after concatenation?", default=False).ask()
+    if keep is None:
+        return
+
+    # --- Confirm ---
+    print()
+    print("┌─────────────────────────────────────")
+    print(f"│ PDF:    {pdf_name}")
+    print(f"│ Mode:   {'Test (1 page)' if mode == 'test' else 'Full book'}")
+    print(f"│ Voice:  {voice_option}")
+    print(f"│ Output: output/{output_name}")
+    print(f"│ Batch:  {DEFAULT_BATCH_SIZE} chars")
+    print("└─────────────────────────────────────")
+    print()
+
+    go = q.confirm("🚀 Start conversion?", default=True).ask()
+    if not go:
+        print("Cancelled.")
+        return
+
+    # Build a namespace that looks like argparse output
+    args = argparse.Namespace(
+        input=pdf_path,
+        output=output_path,
+        voice=voice_option,
+        batch_size=DEFAULT_BATCH_SIZE,
+        timeout=DEFAULT_TIMEOUT,
+        retries=DEFAULT_RETRIES,
+        test=(mode == "test"),
+        keep_batches=keep,
+    )
+    print()
+    cmd_convert(args)
+
+
+def _wizard_cover(q) -> None:
+    """Interactive wizard for the 'cover' action."""
+    root = _get_project_dir()
+    output_dir = os.path.join(root, "output")
+    covers_dir = os.path.join(root, "covers")
+
+    # --- Pick MP3 ---
+    mp3_files = _list_files(output_dir, (".mp3",))
+    if not mp3_files:
+        print("\n⚠️  No MP3 files found in the output/ folder.")
+        print("   First convert a PDF, then try again.\n")
+        return
+
+    mp3_name = q.select(
+        "🎵 Select an MP3 file:",
+        choices=mp3_files,
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if mp3_name is None:
+        return
+
+    # --- Pick cover image ---
+    img_files = _list_files(covers_dir, (".jpg", ".jpeg", ".png"))
+    if not img_files:
+        print("\n⚠️  No image files found in the covers/ folder.")
+        print("   Place JPG/PNG cover images into the covers/ folder and try again.\n")
+        return
+
+    img_name = q.select(
+        "🖼  Select a cover image:",
+        choices=img_files,
+        use_arrow_keys=True,
+        use_indicator=True,
+    ).ask()
+    if img_name is None:
+        return
+
+    args = argparse.Namespace(
+        mp3=os.path.join(output_dir, mp3_name),
+        image=os.path.join(covers_dir, img_name),
+    )
+    print()
+    cmd_cover(args)
+
+
+def _wizard_voices(q) -> None:
+    """Interactive wizard for the 'voices' action."""
+    lang = q.text(
+        "🌐 Filter by language code (leave empty for all):",
+        default="",
+    ).ask()
+    if lang is None:
+        return
+    args = argparse.Namespace(language=lang.strip() or None)
+    print()
+    cmd_voices(args)
+
+
+def interactive_wizard() -> None:
+    """Launch the interactive TUI wizard."""
+    try:
+        import questionary
+    except ImportError:
+        print("Interactive mode requires 'questionary'. Install it:")
+        print("  pip install questionary")
+        sys.exit(1)
+
+    print()
+    print("╔══════════════════════════════════════════╗")
+    print("║        📖  pdf2audiobook  v1.0.0         ║")
+    print("║  PDF → MP3 audiobook via Edge TTS        ║")
+    print("╚══════════════════════════════════════════╝")
+    print()
+
+    while True:
+        action = questionary.select(
+            "What would you like to do?",
+            choices=[
+                {"name": "📖 Convert PDF to audiobook", "value": "convert"},
+                {"name": "🎨 Add cover art to MP3", "value": "cover"},
+                {"name": "🎙 List available voices", "value": "voices"},
+                questionary.Separator(),
+                {"name": "🚪 Exit", "value": "exit"},
+            ],
+            use_arrow_keys=True,
+            use_indicator=True,
+        ).ask()
+
+        if action is None or action == "exit":
+            print("\nBye! 👋\n")
+            break
+
+        print()
+        if action == "convert":
+            _wizard_convert(questionary)
+        elif action == "cover":
+            _wizard_cover(questionary)
+        elif action == "voices":
+            _wizard_voices(questionary)
+        print()
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
 
 def main() -> None:
+    # If no arguments provided, launch the interactive wizard
+    if len(sys.argv) == 1:
+        interactive_wizard()
+        return
+
     parser = build_parser()
     args = parser.parse_args()
+    if not args.command:
+        interactive_wizard()
+        return
     args.func(args)
 
 
 if __name__ == "__main__":
     main()
+

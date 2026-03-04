@@ -26,6 +26,7 @@ dependencies = [
     "edge-tts>=6.1",
     "pypdf>=3.0",
     "mutagen>=1.45",
+    "questionary>=2.0",
 ]
 
 [project.scripts]
